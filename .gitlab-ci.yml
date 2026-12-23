@@ -1,10 +1,10 @@
 stages:
   - Build Images
-  - Push Images
+  - Publish Images
 
 variables:
   BUILD_IMAGE_REPO: "stabletec-lpfs:5000/stabletec/build-core"
-  PUSH_IMAGE_REPO: "docker.io/stabletec/build-core"
+  PUBLISH_IMAGE_REPO: "docker.io/stabletec/build-core"
   USE_LAYERS: "--layers"
 
 .linux_build_template: &linux_build_template
@@ -153,15 +153,16 @@ MSYS Build (Docker):
       WINDOWS_CONTAINER_BASE_VERSION: [ltsc2025]
   <<: *windows_docker_build_template
 
-# Push Images
+# Publish Images
 
-.push_template: &push_template
-  stage: Push Images
+.publish_template: &publish_template
+  stage: Publish Images
   only:
     refs:
       - main
   tags:
     - container-builder
+    - container-publish
     - linux
     - podman
   script:
@@ -177,74 +178,74 @@ MSYS Build (Docker):
         podman manifest add $BUILD_IMAGE_REPO:$IMAGE_TAG $BUILD_IMAGE_REPO:$IMAGE_TAG-$ARCH ;
       done
     # push default tag
-    - podman manifest push --all -f v2s2 $BUILD_IMAGE_REPO:$IMAGE_TAG $PUSH_IMAGE_REPO:$IMAGE_TAG
+    - podman manifest push --all -f v2s2 $BUILD_IMAGE_REPO:$IMAGE_TAG $PUBLISH_IMAGE_REPO:$IMAGE_TAG
     # push alternate tags
     - |
       set +e
       TAGS=$(grep -e "^# ALTERNATE_TAGS: " $DOCKERFILE | head -n 1)
       TAGS=${TAGS:17} 
       for TAG in $TAGS; do
-        echo "podman manifest push --all -f v2s2 $BUILD_IMAGE_REPO:$IMAGE_TAG $PUSH_IMAGE_REPO:$TAG" ;
-        podman manifest push --all -f v2s2 $BUILD_IMAGE_REPO:$IMAGE_TAG $PUSH_IMAGE_REPO:$TAG ;
+        echo "podman manifest push --all -f v2s2 $BUILD_IMAGE_REPO:$IMAGE_TAG $PUBLISH_IMAGE_REPO:$TAG" ;
+        podman manifest push --all -f v2s2 $BUILD_IMAGE_REPO:$IMAGE_TAG $PUBLISH_IMAGE_REPO:$TAG ;
       done
     - podman manifest rm $BUILD_IMAGE_REPO:$IMAGE_TAG
 
-Alma Push:
+Alma Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64 arm64 ppc64le s390x"
       DOCKERFILE: [alma/alma-8.Dockerfile, alma/alma-9.Dockerfile, alma/alma-10.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-Arch Push:
+Arch Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64"
       DOCKERFILE: [arch/arch.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-Debian Push:
+Debian Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64 arm64 ppc64le"
       DOCKERFILE: [debian/debian-12.Dockerfile]
     - ARCHITECTURES: "amd64 arm64 ppc64le s390x riscv64"
       DOCKERFILE: [debian/debian-13.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-Fedora Push:
+Fedora Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64 arm64 ppc64le s390x"
       DOCKERFILE: [fedora/fedora-44.Dockerfile, fedora/fedora-45.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-openSUSE Push:
+openSUSE Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64 arm64 ppc64le s390x"
       DOCKERFILE: [opensuse/opensuse-15.Dockerfile]
     - ARCHITECTURES: "amd64 arm64 ppc64le"
       DOCKERFILE: [opensuse/opensuse-16.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-Rocky Push:
+Rocky Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64 arm64"
       DOCKERFILE: [rocky/rocky-8.Dockerfile]
     - ARCHITECTURES: "amd64 arm64 ppc64le s390x"
       DOCKERFILE: [rocky/rocky-9.Dockerfile, rocky/rocky-10.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-Ubuntu Push:
+Ubuntu Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64 arm64 ppc64le s390x riscv64"
       DOCKERFILE: [ubuntu/ubuntu-20.04.Dockerfile, ubuntu/ubuntu-22.04.Dockerfile, ubuntu/ubuntu-24.04.Dockerfile, ubuntu/ubuntu-26.04.Dockerfile]
-  <<: *push_template
+  <<: *publish_template
 
-Windows Push:
+Windows Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64"
@@ -256,9 +257,9 @@ Windows Push:
     - ARCHITECTURES: "amd64"
       DOCKERFILE: [windows-ltsc2025/windows-ltsc2025-vs2019.Dockerfile, windows-ltsc2025/windows-ltsc2025-vs2022.Dockerfile, windows-ltsc2025/windows-ltsc2025-vs2026.Dockerfile]
       WINDOWS_CONTAINER_BASE_VERSION: [ltsc2025]
-  <<: *push_template
+  <<: *publish_template
 
-MSYS Push:
+MSYS Publish:
   parallel:
     matrix:
     - ARCHITECTURES: "amd64"
@@ -270,4 +271,4 @@ MSYS Push:
     - ARCHITECTURES: "amd64"
       DOCKERFILE: [msys-ltsc2025/msys-ltsc2025-clang64.Dockerfile, msys-ltsc2025/msys-ltsc2025-mingw64.Dockerfile, msys-ltsc2025/msys-ltsc2025-msys2.Dockerfile, msys-ltsc2025/msys-ltsc2025-ucrt64.Dockerfile]
       WINDOWS_CONTAINER_BASE_VERSION: [ltsc2025]
-  <<: *push_template
+  <<: *publish_template
